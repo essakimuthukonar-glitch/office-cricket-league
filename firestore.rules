@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      // Users can only be created via the registerAdmin flow (server-side
+      // trust) or by an admin adding teammates - never self-elevate to admin.
+      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'player';
+      allow update: if isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /matches/{matchId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /innings/{inningsId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+
+        match /balls/{ballId} {
+          allow read: if isSignedIn();
+          allow write: if isAdmin();
+        }
+      }
+    }
+
+    match /career_stats/{playerId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /seasons/{seasonId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

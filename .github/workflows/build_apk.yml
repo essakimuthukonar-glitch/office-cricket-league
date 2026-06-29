@@ -1,0 +1,57 @@
+name: Build & Release APK
+
+# Runs automatically every time you push to "main", AND any time you want
+# to manually trigger a build from the GitHub Actions tab ("Run workflow").
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java (required by Android Gradle build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      # Gives every build a unique, sortable tag like "build-2026.06.24-145"
+      - name: Generate version tag
+        id: tag
+        run: echo "tag=build-$(date +'%Y.%m.%d')-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk OfficeCricketLeague-${{ steps.tag.outputs.tag }}.apk
+
+      # Creates a GitHub Release with the APK attached - this is your
+      # permanent, shareable WhatsApp link. Every push = a new release.
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: Office Cricket League - ${{ steps.tag.outputs.tag }}
+          body: |
+            Automatic build from commit ${{ github.sha }}.
+            Download the APK below, then on your phone: Settings → allow
+            "Install from unknown sources" for your file manager/browser,
+            then open the downloaded APK to install.
+          files: OfficeCricketLeague-${{ steps.tag.outputs.tag }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
